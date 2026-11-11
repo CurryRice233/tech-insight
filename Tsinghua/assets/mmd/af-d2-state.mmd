@@ -1,0 +1,14 @@
+stateDiagram-v2
+    [*] --> FullWorld: 安装放置/上限/存活计划
+    FullWorld --> FullWorld: 生成中（所有 rank 参与 EP）
+    FullWorld --> Detaching: 观测到完成数达到某级定额<br/>且存活者满足专家覆盖 + KV 准入
+    Detaching --> ReducedWorld: 组创建/切换按序完成
+    ReducedWorld --> ReducedWorld: 少卡继续生成（存活者托管全部专家）
+    ReducedWorld --> Detaching: 下一级定额达成
+    ReducedWorld --> Sidecar: 已释放 rank 满足<br/>算力/显存/时间三重准入
+    Sidecar --> Restore: 副任务停止并确认资源释放
+    ReducedWorld --> Restore: rollout 结束，需要全组做打分/训练
+    Detaching --> FullWorld: 预测失效 → 延迟或跳过收缩（不丢弃未完成请求）
+    Restore --> FullWorld: 全组恢复（含新策略权重）
+    note right of Detaching: 退出者从活跃专家组摘出但保持存活，等待恢复
+    note right of ReducedWorld: 每级拓扑变化都会使 decode graph 失效 → 需要重捕获

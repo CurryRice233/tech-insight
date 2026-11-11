@@ -1,0 +1,37 @@
+classDiagram
+    class MoEHook {
+        +int layer
+        +trace_forward(x) Tensor
+        +per_expert_outputs() List
+        +router_weights() Tensor
+    }
+    class SAE {
+        +int n_latents
+        +int k
+        +Tensor W_enc
+        +Tensor b_enc
+        +Tensor W_dec
+        +Tensor b_dec
+        +encode(y) Tensor
+        +decode(acts) Tensor
+    }
+    class ContributionTracer {
+        +accumulate(expert, latent, value) void
+        +aggregate() Tensor
+    }
+    class DominanceGraph {
+        +float tau
+        +build(shares) Graph
+        +dominators(latent) List
+        +dominant_set(expert) Set
+    }
+    class AutoInterp {
+        +int n_samples
+        +explain(latents) List
+        +theme_check(theme) float
+        +label_expert(expert) str
+    }
+    MoEHook --> SAE : 对层输出编码
+    SAE --> ContributionTracer : 仿射分解
+    ContributionTracer --> DominanceGraph : 份额 s(j,i)
+    DominanceGraph --> AutoInterp : 主导集

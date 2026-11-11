@@ -1,7 +1,7 @@
 # 技术洞察（tech-insight）
 
 > 本仓库按 **公司 / 实验室** 分文件夹，收录 AI 技术点的**技术洞察**：每个技术点一份独立文档 + 一个同名资料文件夹；每家公司一个文件夹 + 一份该公司自己的总览 README。
-> **收录状态**：**1 家公司 / 5 个技术点 / 42 张图表 / 12 份调研笔记**（截至 2026-10-14）
+> **收录状态**：**2 家公司 / 8 个技术点 / 56 张图表**（截至 2026-11-11）
 > **时间口径**：一律采用 **arXiv v1 首次投稿时间**（UTC）。
 
 ---
@@ -26,7 +26,8 @@ tech-insight/
 
 | 公司 / 实验室 | 技术点数 | 该公司总览 | 技术点（提出时间） |
 | --- | --- | --- | --- |
-| **ByteDance Seed** | 5 | [ByteDanceSeed/README.md](ByteDanceSeed/README.md) | VWN（2025-11-14）· Over-Encoding（2025-01-28）· FlexPrefill（2025-02-28）· PHD-SWA（2025-04-21）· Triton-distributed（2025-04-28） |
+| **ByteDance Seed** | 7 | [ByteDanceSeed/README.md](ByteDanceSeed/README.md) | VWN（2025-11-14）· Over-Encoding（2025-01-28）· FlexPrefill（2025-02-28）· PHD-SWA（2025-04-21）· Triton-distributed（2025-04-28）· Split-KV（2026-11-04）· SAE Interprets MoE（2026-11-05） |
+| **Tsinghua（清华大学）** | 1 | [Tsinghua/README.md](Tsinghua/README.md) | AdaFloor（2026-11-04；v1 名 FlexFloor） |
 
 ## 三、每篇洞察的统一结构
 
@@ -79,3 +80,6 @@ tech-insight/
 | PHD-SWA | 2025-04-21 | 重复 token 换"隐式计算步"，滑窗只加在隐藏副本上 | 1.2B 平均分 54.7 → 56.7 |
 | Triton-distributed | 2025-04-28 | device-initiated 通信：把 all-to-all 融进 GEMM | AG+MoE 44.97× vs PyTorch+NCCL |
 | VWN | 2025-11-14 | 把嵌入宽度与骨干宽度解耦：r× 超宽嵌入 + 广义超连接 | 8× 虚拟宽度下少 2.5× / 3.5× token |
+| Split-KV | 2026-11-04 | Q≪S 的上下文并行：KV 留本地、只传 query | CP=64 保留 85–91% 弱扩展，最高 3.67× |
+| SAE Interprets MoE | 2026-11-05 | 用 SAE 把 MoE 输出精确分解到专家，建"专家—特征"二部图 | 贡献比 gating 集中得多；多数 latent 仅 1–2 个主导专家 |
+| AdaFloor（清华） | 2026-11-04 | MoE RL 长尾编排 + rank-time 复用 | dummy run 29393.9 → 1131.7 rank-秒（−96.15%） |

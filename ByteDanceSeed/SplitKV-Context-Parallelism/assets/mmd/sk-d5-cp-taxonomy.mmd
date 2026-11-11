@@ -1,0 +1,9 @@
+flowchart TB
+    CP["上下文并行 (CP) 方法族"]
+    CP --> G1["① 通信∝S<br/>Ulysses（head 切分，受 head 数限制）<br/>Ring Attention（轮转 KV）<br/>RingX（双向 cross-attn，无均衡）"]
+    CP --> G2["② 通信∝Q<br/>LV-XAttn（query 串行跳转，无均衡）<br/>Split-KV（query 复制 + LPT 均衡）"]
+    CP --> G3["③ 均衡优先<br/>Zigzag（按位置镜像，假设规则剖面）<br/>DCP（超图划分，规划慢）"]
+    G1 -.->|"通信随 S 增长"| BAD["Q≪S 时被 S 主导"]
+    G3 -.->|"规则剖面假设失效 / 规划太慢"| BAD
+    G2 --> GOOD["Q≪S 时的正确抽象：KV 不动，只搬 query"]
+    style GOOD fill:#ffe9b0

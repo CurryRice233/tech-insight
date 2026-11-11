@@ -1,0 +1,23 @@
+sequenceDiagram
+    autonumber
+    participant P as Planner（离线，每个 epoch）
+    participant D as Driver
+    participant R as Rank 组（EP）
+    participant G as GraphManager
+
+    P->>P: 历史长度 → 预测 → TailGuard cap
+    P->>P: 逐 floor 做 KV 准入 + 定额匹配 + 选释放面积最大者
+    P->>D: 安装 prompt 放置 / cap / 存活计划 / ladder
+    D->>G: 按「批次桶 × 拓扑」准备 capture
+    loop rollout 生成
+        R->>R: 各 rank 生成，周期报告未完成请求
+        R->>D: 观测完成数
+        alt 达成某级定额 且 存活者覆盖全部专家 且 KV 准入
+            D->>R: 按 ladder 缩减 EP 组（退出者 detach 但保持存活）
+            D->>G: 使旧拓扑 graph 失效并为新拓扑重捕获
+        else 预测失效
+            D->>R: 延迟或跳过收缩（不丢弃未完成请求）
+        end
+    end
+    D->>R: 全组恢复（Restore）→ 用新策略权重刷新专家副本
+    Note over R: 恢复后进入打分与训练

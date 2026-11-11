@@ -1,0 +1,33 @@
+classDiagram
+    class SplitKVAttention {
+        +int P
+        +int Q
+        +int S
+        +forward(X, U, mask) Tensor
+        +backward(dY) Tuple
+        -local_lse(o_p, l_p) Tuple
+        -merge_forward(l_p) Tensor
+    }
+    class RankShard {
+        +Tensor X_p
+        +Tensor U_p
+        +Tensor k_p
+        +Tensor v_p
+        +Tensor mask_p
+    }
+    class LSE merger {
+        +all_reduce_lse() Tensor
+        +rescale_output() Tensor
+    }
+    class LPTPlanner {
+        +estimate_cost(chunk) float
+        +assign(chunks, ranks) Map
+    }
+    class CommOps {
+        +all_gather_q()
+        +reduce_scatter_y()
+    }
+    SplitKVAttention *-- RankShard
+    SplitKVAttention *-- LSE merger
+    SplitKVAttention *-- CommOps
+    SplitKVAttention ..> LPTPlanner : 每 step 规划一次

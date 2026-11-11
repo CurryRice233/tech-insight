@@ -1,0 +1,16 @@
+flowchart LR
+    subgraph LAYER["某一 MoE 层"]
+        direction TB
+        X["输入 x"] --> R["Router<br/>TopK 选 k 个专家"]
+        R --> E1["Expert 1"]
+        R --> E2["Expert 2"]
+        R --> EK["Expert k"]
+        E1 --> SUM["加权求和 y = Σ w_i·e_i"]
+        E2 --> SUM
+        EK --> SUM
+    end
+    SUM --> SAE["SAE 编码器（仿射）<br/>z = ReLU(y·W_enc + b_enc) → TopK_100"]
+    SAE --> DEC["精确分解：<br/>专家 i 对 latent j 的贡献"]
+    DEC --> AGG["语料聚合 + 按专家归一化<br/>→ 份额 s(j,i)"]
+    AGG --> DG["dominance graph<br/>τ = 0.2"]
+    DG --> INT["对主导 latent 做 auto-interpretation<br/>→ 专家语义标签"]

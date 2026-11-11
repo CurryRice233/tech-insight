@@ -1,0 +1,12 @@
+sequenceDiagram
+    autonumber
+    participant R as rank p（本地）
+    participant A as All ranks（集合通信）
+    R->>R: q_p = QProj(X_p)
+    R->>A: AllGather(q_p)  ← 只有 query
+    R->>R: k_p, v_p = KVProj(U_p)（与 AG 重叠，KV 不出 rank）
+    R->>R: Attn(q, k_p, v_p, M_p) → (o_p, ℓ_p)
+    R->>A: AllReduce 合并 ℓ（log-sum-exp）
+    R->>R: ō_p = exp(ℓ_p − ℓ)·o_p ；ȳ_p = OProj(ō_p)
+    R->>A: ReduceScatter_sum(ȳ_p) → Y_p
+    Note over R,A: 反向对称：AG(dY) → OProjBwd → MergeBwd_AR → AttnBwd → RS(dq)

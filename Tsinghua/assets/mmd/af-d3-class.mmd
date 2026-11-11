@@ -1,0 +1,42 @@
+classDiagram
+    class Planner {
+        +List floors
+        +predictLengths(history) Tensor
+        +tailGuardCap(step) int
+        +kvAdmission(pair, floor) bool
+        +matchQuorum(step, floor) Matching
+        +selectFloor(releaseArea) int
+    }
+    class TailGuard {
+        +float alpha
+        +float rho_q
+        +int C_min
+        +int L_max
+        +cap(step) int
+    }
+    class KVProfile {
+        +int floor
+        +str residency
+        +int C_eff
+        +admit(pair) bool
+    }
+    class ElasticRuntime {
+        +detach(rank) void
+        +restore() void
+        +isTopologyLegal(quorum) bool
+    }
+    class GraphManager {
+        +capture(bucket, topology) void
+        +invalidate(topology) void
+        +recapture() void
+    }
+    class SidecarAdmission {
+        +checkCompute() bool
+        +checkMemory() bool
+        +checkTime() bool
+    }
+    Planner *-- TailGuard
+    Planner *-- KVProfile
+    Planner ..> ElasticRuntime : 下发存活计划
+    ElasticRuntime *-- GraphManager
+    ElasticRuntime *-- SidecarAdmission

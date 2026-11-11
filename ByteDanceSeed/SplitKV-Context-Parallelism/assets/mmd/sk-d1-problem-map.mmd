@@ -1,0 +1,22 @@
+flowchart TB
+    subgraph BG["背景：推测解码的 drafter 演进"]
+        A1["自回归 drafter（EAGLE / MTP）<br/>串行前向，延迟随 draft 长度增长"]
+        A2["扩散 drafter（DFlash 等）<br/>一次前向并行去噪一个 block"]
+    end
+    subgraph TR["训练侧的结构性特征"]
+        B1["anchor sampling<br/>构造紧凑 draft queries"]
+        B2["cross-attention + block-sparse mask<br/>对很长的 context"]
+        B3["Q ≪ S：query 短、context 长<br/>（acceptance 稳定 + query 收益递减 已实证）"]
+    end
+    subgraph CP["现有 CP 的硬伤"]
+        C1["Ulysses / Ring / RingX：<br/>通信量 ∝ S"]
+        C2["LV-XAttn：通信 ∝ Q，但 query 串行跳转<br/>且不做负载均衡"]
+        C3["Zigzag：假设规则三角剖面<br/>对 anchor 采样失效"]
+        C4["DCP：均衡准但规划开销大"]
+    end
+    A2 --> B1 --> B2 --> B3
+    B3 --> SK["Split-KV:<br/>KV 本地 + 只传 query + cost-aware LPT"]
+    C1 --> SK
+    C2 --> SK
+    C3 --> SK
+    C4 --> SK

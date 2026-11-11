@@ -1,0 +1,17 @@
+sequenceDiagram
+    autonumber
+    participant D as 验证集（1.5B tokens）
+    participant M as Qwen3-30B-A3B（layer 4/30/46）
+    participant S as SAE（TopK, 2^20, k=100）
+    participant C as 贡献累加器
+    participant G as dominance graph
+
+    D->>M: 前向（截断 4096 token）
+    M->>M: Router 选 TopK 专家，得到 w_i 与 e_i
+    M->>S: 把 MoE 层输出 y 送入 SAE 编码器
+    S->>C: 分解出「专家 i 对 latent j 的贡献」（仿射恒等式）
+    C->>C: 按 (expert, latent) 跨语料累加<br/>（仅计 TopK 且激活>0 的 latent）
+    C->>G: 归一化为份额 s(j,i)
+    G->>G: 阈值 τ=0.2 → 二部图
+    G->>G: 度分布 / Jaccard 重叠
+    Note over G: 下游：auto-interp → 专家标签 → 11 个领域

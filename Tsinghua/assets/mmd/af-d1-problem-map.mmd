@@ -1,0 +1,25 @@
+flowchart TB
+    subgraph PAIN["RL 后训练的结构性低效"]
+        A1["同步 rollout：墙钟由最慢 rank 决定"]
+        A2["回答长度重尾：局部早就做完"]
+        A3["但 MoE + EP 下不能走：<br/>未完成请求仍需要本 rank 托管的专家"]
+    end
+    subgraph DEF["论文定义"]
+        B1["dummy run = 本地已完成但仍被 EP 绑住的区间"]
+        B2["16 卡 Qwen3-30B-A3B 实测：<br/>占 32.83% rank-time"]
+    end
+    subgraph GAP["既有手段的缺口"]
+        C1["tail-aware batching：只缩短尾部"]
+        C2["worker-level reuse：只管 worker 之间"]
+        C3["异步 RL：改变算法语义"]
+        C4["直接标空闲：集体通信会挂"]
+    end
+    subgraph HARD["硬约束"]
+        D1["存活 rank 必须覆盖全部专家"]
+        D2["存活 rank 的 KV 必须装得下"]
+        D3["EP 组大小须整除专家数（离散 floor）"]
+        D4["拓扑一变，decode graph 失效"]
+    end
+    A1 --> A2 --> A3 --> B1 --> B2
+    B2 --> GAP --> AF["AdaFloor：<br/>规划（floor/KV/定额）+ 弹性运行时（detach/restore）"]
+    HARD --> AF

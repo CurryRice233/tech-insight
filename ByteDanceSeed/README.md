@@ -26,8 +26,10 @@ ByteDanceSeed/
 | 3 | **PHD-SWA** | **2025-04-21** | arXiv:2504.14992 ／ 无会议 | 重复 token 换"隐式计算步"：**滑窗只加在隐藏副本上** | 1.2B 平均分 **54.7 → 56.7** | [Seed-PHD-SWA-技术洞察.md](Seed-PHD-SWA-技术洞察.md) |
 | 4 | **Triton-distributed** | **2025-04-28** | arXiv:2504.19442 ／ 无会议 | **device-initiated 通信**：把 all-to-all 融进 GEMM 的 epilogue/prologue | AG+MoE **44.97×** vs PyTorch+NCCL | [Seed-Triton-distributed-技术洞察.md](Seed-Triton-distributed-技术洞察.md) |
 | 5 | **VWN（虚拟宽度网络）** | **2025-11-14** | arXiv:2511.11238 ／ 无会议 | 把**嵌入宽度**与骨干宽度解耦：r× 超宽嵌入 + 广义超连接 | 8× 虚拟宽度下**少 2.5× / 3.5× token** | [Seed-VWN-技术洞察.md](Seed-VWN-技术洞察.md) |
+| 6 | **Split-KV** | **2026-11-04** | arXiv:2611.05926 ／ 无会议 | **Q≪S 的上下文并行**：KV 分片留本地、只传 query，通信与 S 解耦 | CP=64 保留 **85–91%** 弱扩展，最高 **3.67×** | [Seed-Split-KV-技术洞察.md](Seed-Split-KV-技术洞察.md) |
+| 7 | **SAE Interprets MoE** | **2026-11-05** | arXiv:2611.08089 ／ 无会议 | 用 SAE 把 MoE 输出**精确分解**到专家，得到"专家—特征"二部图 | 贡献比 gating **集中得多**；多数 latent 仅 **1–2** 个主导专家 | [Seed-SAE-Interprets-MoE-技术洞察.md](Seed-SAE-Interprets-MoE-技术洞察.md) |
 
-> 前四篇集中在 **2025 年 1–4 月**（约 3 个月内），第五篇 VWN 在 **2025 年 11 月**——这一节奏本身就是 Seed 在"扩容新维度"上密集下注的证据。
+> 前四篇集中在 **2025 年 1–4 月**（约 3 个月内），第五篇 VWN 在 **2025 年 11 月**——这一节奏本身就是 Seed 在"扩容新维度"上密集下注的证据。**第 6、7 篇是 2026 年 11 月的新作**，重心从"扩容"转向**系统效率**（Split-KV）与**可解释性**（SAE）。
 
 ## 二、时间线
 
@@ -44,6 +46,10 @@ flowchart LR
     subgraph Q4["2025 Q4"]
         VWN["2025-11-14<br/>VWN<br/>超宽嵌入 + GHC"]
     end
+    subgraph N26["2026 Q4（新）"]
+        SK["2026-11-04<br/>Split-KV<br/>Q≪S 的上下文并行"]
+        SAE["2026-11-05<br/>SAE Interprets MoE<br/>专家—特征二部图"]
+    end
     subgraph AFTER["关键技术点的后续（用于定位影响）"]
         MHC["2025-12-31 mHC · DeepSeek<br/>V4 采用 hc_mult=4"]
         ENG["2026-01 Engram · 北大+DeepSeek<br/>条件记忆成为第 4 条稀疏轴"]
@@ -51,6 +57,7 @@ flowchart LR
         EAGLE["2026 vllm-ascend VWN-Eagle3<br/>r=1.5 落地"]
     end
     OE --> FP --> PHD --> TD --> VWN
+    VWN --> SK --> SAE
     VWN -.-> MHC
     OE -.-> ENG
     PHD -.-> HD
@@ -79,27 +86,43 @@ flowchart LR
 
 **把"宽度"从物理维度变成可路由的虚拟维度。** 洞察是：嵌入查找只占极少算力，**扩宽嵌入几乎是免费的**，只有注意力/FFN 与宽度二次相关——于是把**嵌入宽度扩到 r×D**（4096→32K）而骨干宽度不变，层间用**广义超连接（GHC）**把超宽状态压回骨干、算完再扩回并携带（GHC 统一了此前的 HC 与 FC）。缩放律：loss 与 log₂r 近似线性（**r 每翻倍降约 0.0069**）；MoE-A3.3B 上 8× 虚拟宽度使达到同等 loss **少用 2.5×（下一 token）/ 3.5×（下 2-token）token**。代价：每 token 多几十到数百 FLOPs、激活显存 +8.8%，**真正的瓶颈是 I/O 而非算力**（论文自陈 1.5×–4× 才现实）。**影响两极**：论文本身仅 3 篇引用、无官方代码，但同族路线已成主流——DeepSeek 的 mHC 被 V4-Pro/Flash 采用（`hc_mult=4`）；**vllm-ascend 已把 VWN 落成 VWN-Eagle3（r=1.5）**，接受长度 0.75/0.50/0.30 优于 EAGLE3 的 0.68/0.40/0.18。另外，OE→VWN 这条线（含此前的 HC、FC）与 FlexPrefill、PHD-SWA **共享同一批作者**（Xun Zhou 出现在其中 4 篇），是同一条内部路线的产物。
 
-## 四、横向对比：两半江山
+### 6. Split-KV — 2026-11-04
 
-| | **模型架构侧（第 1、2、3、5 篇）** | **系统侧（第 4 篇）** |
-| --- | --- | --- |
-| 关心的问题 | 如何在**同等算力**下拿到更多容量/能力 | 如何让**通信不再吃掉算力** |
-| 主要手段 | 哈希嵌入扩词表、动态稀疏、重复 token、超宽嵌入 | kernel 内单边通信、算子融合、编译器 lowering |
-| 验证方式 | 训练 loss / 下游 benchmark | 加速比 / 带宽 / 端到端延迟 |
-| 落地形态 | 改模型结构（需重训）或推理期插件 | 改训练/推理栈（可渐进采用） |
-| 成熟度信号 | OE 与 FlexPrefill 已有第三方接棒 | 已被 AMD MORI 反向采用 |
+**为 diffusion drafter 训练定制的上下文并行。** 前提是一条实证：drafter 训练里 **Q≪S**（anchor 采样出的 query 很短、上下文很长），且"context 变大而 query 预算固定时 acceptance 长度稳定"。现有 CP（Ulysses/Ring/RingX）的通信量都随 S 增长；LV-XAttn 虽只传 query，但 query 串行跳转且不做均衡。Split-KV 让 **KV 分片永不出 rank**、只复制 query：局部 key 是全局 key 的不相交划分，于是用 **log-sum-exp 合并**可**精确**重建注意力，再由 OProj 的线性性用 reduce-scatter 收尾。通信 `(P−1)/P·4QH` **与 S 无关**。效果：CP=64 保留 **85–91%** 弱扩展效率、最高 **3.67×** vs 最快 CP 基线；配套 cost-aware LPT 不平衡 **<1%**、规划快三个数量级。边界：内存里 `2PQ` 随 CP 度增长（复制 query 的代价）；只在 DFlash/Qwen3.5 上验证；**一周内的新论文，无引用、无第三方复现**。
+
+### 7. SAE Interprets MoE — 2026-11-05
+
+**把"专家负责什么"从"被选频率"换成"实际贡献"。** 关键观察：MoE 输出是 `Σ w_i·e_i`、SAE 编码器仿射 ⇒ 每个 latent 的 pre-activation 可**精确分解**到各专家（代数恒等式，不是近似）。在 Qwen3-30B-A3B 的 **layer 4/30/46** 上训练 **TopK SAE（2²⁰ latent、k=100）**，聚合出贡献份额并对 **τ=0.2** 建"专家—latent"**二部图**（dominance graph）；再用 GPT-5.5 自动解释主导集（每专家 ≤2000 个 latent，带随机对照）。发现：**贡献比 gating 集中得多**、多数 latent 只有 **1–2** 个主导专家、**最重叠的 20 对专家里 19 对同领域**，并揭示 Java vs 前端 Web、几何 vs 算术/多项式的**细分分工**，各领域占用专家数极不均衡。**注意归属**：作者单位是**上海财经大学**，但代码/权重/项目页全在 **ByteDance-Seed 组织**下。
+
+## 四、横向对比：三半江山
+
+| | **模型架构侧（第 1、2、3、5 篇）** | **系统侧（第 4、6 篇）** | **可解释性侧（第 7 篇）** |
+| --- | --- | --- | --- |
+| 关心的问题 | 如何在**同等算力**下拿到更多容量/能力 | 如何让**通信/占用**不再吃掉算力 | **专家到底负责什么** |
+| 主要手段 | 哈希嵌入扩词表、动态稀疏、重复 token、超宽嵌入 | kernel 内单边通信、Q≪S 的 CP、算子融合 | SAE + 精确归因 + LLM 自动解释 |
+| 验证方式 | 训练 loss / 下游 benchmark | 加速比 / 带宽 / rank-秒 | 主导集规模 / Jaccard 重叠 / 主题校验 |
+| 落地形态 | 改模型结构（需重训）或推理期插件 | 改训练/推理栈（可渐进采用） | **诊断工具**（不改模型） |
+| 成熟度信号 | OE 与 FlexPrefill 已有第三方接棒 | MORI 反向采用 TD；Split-KV 太新 | 代码+权重+项目页齐全，刚发布 |
 
 ## 五、系列关系与两条值得注意的共性
 
 **① 同一批作者构成了"Seed 扩容"的作者内核。** 交叉核对 5 篇的作者列表可以发现：**Xun Zhou 出现在其中 4 篇**（OE、FlexPrefill、PHD-SWA、VWN），**Defa Zhu / Yutao Zeng / Banggu Wu / Qiyang Min / Hongzhi Huang** 覆盖 OE 与 VWN，**Yiyuan Ma / Jianqiao Lu** 分别覆盖 FlexPrefill 与 PHD-SWA。同一条内部链清晰可见：**HC（2024-09）→ FC（2025-03）→ OE（2025-01）→ VWN（2025-11）**。**Triton-distributed 是例外**，来自 Seed Infrastructures Team（Size Zheng 等 22 人），与前四篇无作者重叠。
 
+**（新增）第 6、7 篇把这个图景扩了一档，也出现了两种新的"归属形态"**：
+- **Split-KV**：**Tiantian Fan 同时出现在 VWN 与 Split-KV**，说明它接在同一条线上；但它是 **NUS / Stanford / ByteDance Seed 三方合作**，脚注写明 "work done during internship at ByteDance Seed"——**"实习期产出"是 Seed 与高校合作的常见形态**。
+- **SAE Interprets MoE**：四位作者全部来自**上海财经大学**，与 Seed 员工无重叠；但**代码、SAE 权重、项目页都发布在 `ByteDance-Seed` 组织下**。所以它是"**Seed 发布的工作**"，而不是"Seed 员工的工作"——这是本系列里"机构与作者分离"最明显的一例。
+
 **② 方法论高度一致：把"静态超参"变成"运行时/可规划的决策"。** OE 把词表大小变成可缩放维度并给出对数线性律；FlexPrefill 把稀疏率变成运行时旋钮 γ（并证明它是对偶变量）；VWN 把 r 变成可预测的缩放维度；PHD 把"KV 是否驻留"变成生命周期策略；Triton-distributed 把通信从"算子外的调用"变成"kernel 内的一次访存"。**五篇共享同一个母题：为已被当作固定超参的设计维度，寻找可解释、可规划、可组合的表达方式。**
+
+**（新增）第 6、7 篇延续了同一母题，但换了一个更"元"的层次**：Split-KV 把"通信量"从"随上下文长度增长"改成"与长度无关"（换的是**通信对象**，不是通信方式）；SAE 把"专家语义"从"按领域标注计数"改成"按贡献精确归因"（换的是**度量单位**，不是度量工具）。**二者都不是"做得更快更准"，而是"换一个坐标系，让原本不可测/不可控的量变得可测/可控"**——这与前五篇的"把超参变成决策"是同一种思维。
 
 ## 六、未决事项与阅读建议
 
 | 项 | 说明 |
 | --- | --- |
 | ⏳ **待你确认的一处修订** | [Seed-FlexPrefill-技术洞察.md](Seed-FlexPrefill-技术洞察.md) 的 §3.1/§3.7 尚未补入两项内容：①The Sparse Frontier 的独立反证（τ=0 条件下不如均匀 Vertical-Slash）；②引用坐标系（138 篇 vs MInference 487 / NSA 551 / MoBA 221，且 HF upvote 仅 1）。本文 §三.2 已按最新口径陈述，但那份详细报告仍待打补丁。 |
+| 🆕 **第 6、7 篇是新论文** | 均发表于 **2026-11-04/05**，本报告写于 2026-11-11，**尚无引用、无第三方复现**。因此两篇的第 3 章以"谱系定位 + 变种预测"为主，并按约定显式标注"尚无影响证据"——**不要把它们当作已被验证的结论引用**。 |
+| ⚠️ **SAE 正文表格数字未获取** | 该文 arXiv **HTML 不存在（404）**、PDF 为 CID 编码字体，无法直接抽正文。报告中的方法/规模/阈值均来自**官方仓库 README 与摘要**；**Table 1 / Table 2 的具体数字未获取**，已在附录 C 标注。 |
 | 想快速判断"值不值得做" | 先读每篇的 **TL;DR 表** + **§3 技术影响**；篇内的"未找到/不可外推"小节是最容易被忽略、也最关键的部分。 |
 | 与国产硬件最相关 | 第 4 篇（Triton-distributed，含昇腾移植与 UDMA 实践）。 |
 | 最容易踩坑的两处 | ①PHD-SWA 常被当成"通用 SWA"，实际是**token 类型分化 SWA**且**无长上下文验证**；②"flex attention"常被混为 PyTorch 的 `flex_attention`，与 FlexPrefill **无同源、无互引、无代码依赖**。 |

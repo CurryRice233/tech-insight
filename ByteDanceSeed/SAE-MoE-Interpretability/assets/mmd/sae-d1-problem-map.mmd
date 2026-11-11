@@ -1,0 +1,27 @@
+flowchart TB
+    subgraph Q["悬空的问题"]
+        A1["MoE 越用越多"]
+        A2["但单个专家负责什么，无共识"]
+    end
+    subgraph DOWN["受影响的决策"]
+        B1["可解释性 / 安全审计"]
+        B2["专家剪枝与合并"]
+        B3["负载均衡：bug 还是真需求"]
+        B4["容量规划：新专家补在哪"]
+    end
+    subgraph OLD["既有方法的三处失真"]
+        C1["领域标签预先把坐标系钉死<br/>→ 看不到领域内部分工"]
+        C2["粒度粗：专家 vs 领域"]
+        C3["只记『被选中』，不记『实际贡献』<br/>→ 高选择 ≠ 高贡献"]
+    end
+    subgraph NEW["本方法：换坐标系"]
+        D1["在 MoE 层输出上训 SAE<br/>→ 得到『特征』作为坐标"]
+        D2["利用 router 加权求和 + 仿射编码器<br/>→ 每个 latent 精确分解到专家"]
+        D3["聚合出 contribution share s(j,i)<br/>→ dominance graph（τ=0.2）"]
+        D4["对主导集做自动解释<br/>→ 专家语义标签与领域划分"]
+    end
+    A1 --> A2
+    A2 --> DOWN
+    DOWN --> OLD
+    OLD --> NEW
+    NEW --> OUT["可度量的『专家→特征』语义坐标系"]
