@@ -10,6 +10,11 @@ flowchart LR
     subgraph Q4["2025 Q4"]
         VWN["2025-11-14<br/>VWN<br/>超宽嵌入 + GHC"]
     end
+    subgraph N26["2026 Q4（新）"]
+        SK["2026-11-04<br/>Split-KV<br/>Q≪S 的上下文并行"]
+        SAE["2026-11-05<br/>SAE Interprets MoE<br/>专家—特征二部图"]
+        MOLT["2026-11-25<br/>MoLT<br/>循环反馈与单遍生成"]
+    end
     subgraph AFTER["关键技术点的后续（用于定位影响）"]
         MHC["2025-12-31 mHC · DeepSeek<br/>V4 采用 hc_mult=4"]
         ENG["2026-01 Engram · 北大+DeepSeek<br/>条件记忆成为第 4 条稀疏轴"]
@@ -17,6 +22,7 @@ flowchart LR
         EAGLE["2026 vllm-ascend VWN-Eagle3<br/>r=1.5 落地"]
     end
     OE --> FP --> PHD --> TD --> VWN
+    VWN --> SK --> SAE --> MOLT
     VWN -.-> MHC
     OE -.-> ENG
     PHD -.-> HD

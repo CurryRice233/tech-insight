@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant T as 输入与预测
+    participant E as 编码器
+    participant C as 持久 KV
+    participant D as 解码器
+    T->>E: 输入整个提示
+    E->>E: 并行处理所有位置，按顺序执行两轮
+    E->>C: 最后一轮输出投影为前缀记忆及解码器 KV
+    E->>D: 提示末位置的原始残差
+    C-->>D: 各层读取可见前缀 KV
+    D-->>T: 第一个续写预测
+    loop 每个新增 token
+        T->>E: 新 token 的嵌入
+        C-->>E: 反馈层读取严格前缀记忆
+        E->>E: 使用本次遍历的局部深度 KV
+        E->>C: 追加本位置记忆及解码器 KV
+        E->>D: 本位置的原始残差
+        C-->>D: 各层读取到当前位置
+        D-->>T: 下一个预测
+    end

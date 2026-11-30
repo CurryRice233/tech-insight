@@ -1,0 +1,28 @@
+classDiagram
+    direction TB
+    class UMoLT {
+        forward_unrolled()
+        forward_recurrent()
+        recurrent_step()
+    }
+    class MoLTEncoder {
+        forward()
+    }
+    class MoLTDecoder {
+        forward()
+    }
+    class MoLTBlock {
+        attention_input()
+        finish()
+    }
+    class MoLA {
+        query()
+        project_kv()
+        project_memory()
+        output()
+    }
+    UMoLT *-- MoLTEncoder
+    UMoLT *-- MoLTDecoder
+    MoLTEncoder *-- MoLTBlock : encoder layers
+    MoLTDecoder *-- MoLTBlock : decoder layers
+    MoLTBlock *-- MoLA

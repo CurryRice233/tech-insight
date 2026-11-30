@@ -1,0 +1,9 @@
+flowchart TB
+    A["共享层重复运行<br/>当前 token 是否读取上一轮的自己？"]
+    A -->|"保留同位置依赖"| R["MoLT-R<br/>残差与跨轮局部 KV"]
+    R --> RF["固定 N 轮生成<br/>每轮保留序列 KV"]
+    A -->|"跨轮只读更早位置"| K["MoLT-KV<br/>每轮从词嵌入开始"]
+    K --> KF["MoL 或 Hybrid<br/>每个新 token 遍历一次"]
+    K --> U["U-MoLT<br/>编码器建记忆，解码器做预测"]
+    U --> UF["提示并行编码<br/>仅在所需位置执行解码器读出"]
+    style U fill:#e1f2e8,stroke:#286443
