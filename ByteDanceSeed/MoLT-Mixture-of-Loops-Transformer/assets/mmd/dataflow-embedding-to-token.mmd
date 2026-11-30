@@ -1,0 +1,24 @@
+flowchart TD
+    A["token id x_t"] --> B["词嵌入 e(x_t)"]
+    B --> L0
+    subgraph L0["编码器第 ℓ 层（各层同构，这里以反馈层为例）"]
+        direction LR
+        Q["q：本层输入"] --> AT["MoLA：一次 softmax 加权"]
+        S1["序列 KV：本轮位置 j≤t"] --> AT
+        S2["深度 KV：同位置、本轮更浅的层"] --> AT
+        S3["记忆 KV：上一轮更早的位置<br/>仅第 0/2/4 层读"] --> AT
+        AT --> F["FFN"]
+    end
+    L0 --> L1["编码器其余层<br/>逐层重复，S 规模共 6 层"]
+    L1 --> RAW["编码器末层输出：未归一化残差"]
+    RAW --> BN["boundary_norm"]
+    BN --> Z["z_t"]
+    Z --> MEM["写入 memory KV<br/>t+1 起可读"]
+    Z --> DKV["写入 decoder KV<br/>每个解码层各一份"]
+    RAW --> D0["解码器第 0 层<br/>输入 = 未归一化残差"]
+    DKV --> D0
+    D0 --> D1["解码器第 1 … L_D 层<br/>交叉注意力 + FFN"]
+    D1 --> HEAD["预测头：线性层"]
+    HEAD --> LOG["logits"]
+    LOG --> SAM["softmax → argmax 或采样"]
+    SAM --> NEXT["下一个 token x_t+1<br/>作为下一位置的输入，重复以上流程"]
